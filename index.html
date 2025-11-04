@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>🎯 룰렛 게임 - 시작 버튼 수정</title>
+  <style>
+    body{
+      margin:0;
+      font-family:"Noto Sans KR", sans-serif;
+      background:#eef3ff;
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      height:100vh;
+    }
+    .container{
+      background:#fff;
+      border-radius:12px;
+      padding:30px;
+      box-shadow:0 8px 20px rgba(0,0,0,0.1);
+      text-align:center;
+      width:420px;
+    }
+    .wheel-wrap{
+      position:relative;
+      width:340px;
+      height:340px;
+      margin:auto;
+    }
+    .wheel{
+      width:320px;
+      height:320px;
+      border-radius:50%;
+      border:5px solid #2c82c9;
+      transition:transform 5.5s cubic-bezier(.08,.82,.17,1);
+      will-change: transform;
+    }
+    /* 위쪽 삼각형 (아래를 가리킴) */
+    .arrow{
+      position:absolute;
+      top:-25px;
+      left:50%;
+      transform:translateX(-50%);
+      width:0; height:0;
+      border-left:20px solid transparent;
+      border-right:20px solid transparent;
+      border-top:35px solid #e74c3c;
+      z-index:10;
+    }
+    textarea{
+      width:90%;
+      height:80px;
+      margin-top:16px;
+      border:1px solid #ccc;
+      border-radius:6px;
+      padding:10px;
+      resize:vertical;
+    }
+    .controls{ margin-top:10px; }
+    button{
+      margin:8px;
+      padding:10px 14px;
+      border:none;
+      border-radius:8px;
+      background:#2c82c9;
+      color:white;
+      font-weight:bold;
+      cursor:pointer;
+    }
+    button:active{ transform: translateY(1px); }
+    button.secondary{ background:#0b78b0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎡 룰렛 게임</h1>
+    <div class="wheel-wrap">
+      <div class="arrow" aria-hidden="true"></div>
+      <div id="wheel" class="wheel" aria-hidden="false"></div>
+    </div>
+
+    <textarea id="itemsInput" placeholder="예: 커피, 아이스크림, 영화"></textarea>
+
+    <div class="controls">
+      <button id="applyBtn">적용</button>
+      <button id="shuffleBtn" class="secondary">섞기</button>
+      <button id="startBtn">시작하기</button>
+      <button id="resetBtn" class="secondary">초기화</button>
+    </div>
+
+    <canvas id="confettiCanvas" style="position:fixed; left:0; top:0; width:100%; height:100%; pointer-events:none;"></canvas>
+  </div>
+
+  <!-- confetti -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <script>
+  window.addEventListener('DOMContentLoaded', () => {
+    try {
+      const wheel = document.getElementById("wheel");
+      const input = document.getElementById("itemsInput");
+      const applyBtn = document.getElementById("applyBtn");
+      const shuffleBtn = document.getElementById("shuffleBtn");
+      const startBtn = document.getElementById("startBtn");
+      const resetBtn = document.getElementById("resetBtn");
+      const confettiCanvas = document.getElementById("confettiCanvas");
+      const confettiInstance = confetti.create(confettiCanvas, { resize: true, useWorker: true });
+
+      if(!wheel || !applyBtn || !startBtn){
+        console.error("必須要素が見つかりません。", { wheel, applyBtn, startBtn });
+        alert("페이지 요소를 찾을 수 없습니다. 콘솔을 확인해주세요.");
+        return;
+      }
+
+      let items = [];
+      let spinning = false;
+
+      function renderWheel(){
+        const n = items.length;
+        if(n === 0){
+          wheel.innerHTML = `<svg width="320" height="320"><circle cx="160" cy="160" r="130" fill="#f5f7fb" stroke="#2c82c9" stroke-width="5"/></svg>`;
+          return;
+        }
+        const svgNS = "http://www.w3.org/2000/svg";
+        const size = 320, cx = size/2, cy = size/2, r = 130;
+        const svg = document.createElementNS(svgNS, "svg");
+        svg.setAttribute("width", size);
+        svg.setAttribute("height", size);
+        svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
+
+        const group = document.createElementNS(svgNS, "g");
+        const angleStep = (2*Math.PI)/n;
+        const colors = ["#FF9F1C","#06D6A0","#EF476F","#118AB2","#9B5DE5","#FFD166"];
+
+        for(let i=0;i<n;i++){
+          const start = i*angleStep, end = start + angleStep;
+          const x1 = cx + r*Math.cos(start), y1 = cy + r*Math.sin(start);
+          const x2 = cx + r*Math.cos(end),   y2 = cy + r*Math.sin(end);
+          const largeArc = (end - start) > Math.PI ? 1 : 0;
+          const path = document.createElementNS(svgNS, "path");
+          const d = `M ${cx},${cy} L ${x1},${y1} A ${r},${r} 0 ${largeArc} 1 ${x2},${y2} Z`;
+          path.setAttribute("d", d);
+          path.setAttribute("fill", colors[i % colors.length]);
+          path.setAttribute("stroke", "#fff");
+          path.setAttribute("stroke-width", "1");
+          group.appendChild(path);
+
+          // 텍스트 중앙 표시
+          const mid = start + angleStep/2;
+          const tx = cx + 70*Math.cos(mid), ty = cy + 70*Math.sin(mid);
+          const text = document.createElementNS(svgNS, "text");
+          text.setAttribute("x", tx);
+          text.setAttribute("y", ty);
+          text.setAttribute("text-anchor", "middle");
+          text.setAttribute("dominant-baseline", "middle");
+          text.setAttribute("font-size", "14");
+          text.setAttribute("font-weight", "600");
+          text.textContent = items[i];
+          group.appendChild(text);
+        }
+
+        // 외곽 링
+        const ring = document.createElementNS(svgNS, "circle");
+        ring.setAttribute("cx", cx);
+        ring.setAttribute("cy", cy);
+        ring.setAttribute("r", r);
+        ring.setAttribute("fill", "none");
+        ring.setAttribute("stroke", "#2c82c9");
+        ring.setAttribute("stroke-width", "5");
+
+        svg.appendChild(group);
+        svg.appendChild(ring);
+
+        wheel.innerHTML = "";
+        wheel.appendChild(svg);
+      }
+
+      applyBtn.addEventListener("click", ()=>{
+        const text = input.value.trim();
+        if(!text){ alert("항목을 입력해 주세요."); return; }
+        items = text.split(",").map(s => s.trim()).filter(Boolean);
+        console.log("items 적용:", items);
+        renderWheel();
+      });
+
+      shuffleBtn.addEventListener("click", ()=>{
+        if(items.length < 2) return;
+        for(let i = items.length-1; i>0; i--){
+          const j = Math.floor(Math.random()*(i+1));
+          [items[i], items[j]] = [items[j], items[i]];
+        }
+        console.log("items 섞기:", items);
+        renderWheel();
+      });
+
+      resetBtn.addEventListener("click", ()=>{
+        items = [];
+        input.value = "";
+        renderWheel();
+        wheel.style.transition = "none";
+        wheel.style.transform = "rotate(0deg)";
+        setTimeout(()=> wheel.style.transition = "transform 5.5s cubic-bezier(.08,.82,.17,1)", 50);
+      });
+
+      // 안전한 start 처리: transitionend 를 한 번만 듣고, fallback timeout 도 둠
+      startBtn.addEventListener("click", ()=>{
+        if(spinning) return;
+        if(items.length === 0){ alert("먼저 항목을 적용해 주세요."); return; }
+        spinning = true;
+
+        const n = items.length;
+        const randomIndex = Math.floor(Math.random()*n);
+        const segmentAngle = 360 / n;
+        const rounds = 6;
+
+        // 삼각형(위쪽)이 파이의 중앙을 가리키도록 계산.
+        // CSS 회전 방향 고려: 현재 wheel 회전은 시계방향으로 양수 각도
+        const targetMid = randomIndex * segmentAngle + (segmentAngle / 2);
+        // finalAngle: 여러 바퀴 돌고, targetMid 가 화살표(위쪽)로 오도록 360 - targetMid 로 보정
+        const finalAngle = 360*rounds + (360 - targetMid);
+
+        console.log("start 호출: randomIndex=", randomIndex, "targetMid=", targetMid, "finalAngle=", finalAngle);
+
+        // 회전 시작
+        wheel.style.transition = "transform 5.5s cubic-bezier(.08,.82,.17,1)";
+        // 강제로 reflow -> transition 적용 보장
+        void wheel.offsetWidth;
+        wheel.style.transform = `rotate(${finalAngle}deg)`;
+
+        // 한 번만 실행되는 종료 처리
+        let finished = false;
+        const finish = () => {
+          if(finished) return;
+          finished = true;
+          spinning = false;
+          // confetti
+          confettiBurst();
+          // transform 값을 0-360 사이로 정리
+          const normalized = finalAngle % 360;
+          wheel.style.transition = "none";
+          wheel.style.transform = `rotate(${normalized}deg)`;
+          // transition 복원
+          setTimeout(()=> wheel.style.transition = "transform 5.5s cubic-bezier(.08,.82,.17,1)", 30);
+          console.log("spin finished. 선택 인덱스:", randomIndex, "항목:", items[randomIndex]);
+        };
+
+        // transitionend 를 한 번만 듣는다
+        const onEnd = (e) => {
+          if(e.propertyName === 'transform') finish();
+        };
+        wheel.addEventListener('transitionend', onEnd, { once: true });
+
+        // fallback: 6.5초 후에도 안끝나면 강제 완료
+        setTimeout(()=>{
+          if(!finished){
+            console.warn("transitionend 미발화 - fallback 호출");
+            finish();
+          }
+        }, 6500);
+      });
+
+      function confettiBurst(){
+        const duration = 1200;
+        const end = Date.now() + duration;
+        (function frame(){
+          confettiInstance({
+            particleCount: 6,
+            startVelocity: 30,
+            ticks: 60,
+            origin: { x: Math.random(), y: 0.6 },
+            colors: ["#ff6b6b","#ffd166","#06d6a0","#9b5de5","#118ab2"]
+          });
+          if (Date.now() < end) requestAnimationFrame(frame);
+        }());
+      }
+
+      // 初期レンダ
+      renderWheel();
+
+      console.log("Roulette ready.");
+    } catch (err) {
+      console.error("초기화 에러:", err);
+      alert("스크립트에서 오류가 발생했습니다. 콘솔을 확인해주세요.");
+    }
+  });
+  </script>
+</body>
+</html>
